@@ -1,57 +1,19 @@
-name: Build AgroPOS HSPA Bridge APK
-
+name: Build APK
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
-
+  workflow_dispatch:
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 34 & Build Tools
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-
-      - name: Set up Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
+          distribution: temurin
+          java-version: 17
+      - run: chmod +x gradlew
+      - run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
-          gradle-version: '8.7'
-
-      - name: Detect Android project directory
-        id: detect
-        run: |
-          if [ -f "app/build.gradle.kts" ]; then
-            echo "dir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "android-hspa-bridge/app/build.gradle.kts" ]; then
-            echo "dir=android-hspa-bridge" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::Could not find app/build.gradle.kts in repository root or android-hspa-bridge/"
-            exit 1
-          fi
-
-      - name: Build Debug APK
-        working-directory: ${{ steps.detect.outputs.dir }}
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Upload AgroPOS-HSPA-Bridge.apk
-        uses: actions/upload-artifact@v4
-        with:
-          name: AgroPOS-HSPA-Bridge-APK
-          path: ${{ steps.detect.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          name: app-debug
+          path: app/build/outputs/apk/debug/*.apk
