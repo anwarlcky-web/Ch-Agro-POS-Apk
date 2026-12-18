@@ -1,0 +1,57 @@
+name: Build AgroPOS HSPA Bridge APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34 & Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Detect Android project directory
+        id: detect
+        run: |
+          if [ -f "app/build.gradle.kts" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "android-hspa-bridge/app/build.gradle.kts" ]; then
+            echo "dir=android-hspa-bridge" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not find app/build.gradle.kts in repository root or android-hspa-bridge/"
+            exit 1
+          fi
+
+      - name: Build Debug APK
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload AgroPOS-HSPA-Bridge.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgroPOS-HSPA-Bridge-APK
+          path: ${{ steps.detect.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
